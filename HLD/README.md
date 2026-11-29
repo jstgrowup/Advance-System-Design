@@ -56,6 +56,10 @@ A single place to revise everything in the `HLD` folder: system design basics, d
    - [5.2 Stateful vs Stateless](#52-stateful-vs-stateless)
    - [5.3 Scaling Databases](#53-scaling-databases)
    - [5.4 Partitioning](#54-partitioning)
+   - [5.5 Partitioning Tables Across DB Servers](#55-partitioning-tables-across-db-servers)
+   - [5.6 Sharding](#56-sharding)
+   - [5.7 Scaling the Shards](#57-scaling-the-shards)
+   - [5.8 Replication](#58-replication)
 6. [Notes to Double Check](#notes-to-double-check)
 7. [Glossary](#glossary)
 
@@ -69,7 +73,7 @@ HLD
 ├── 2. DBMS                 -> where the data lives (SQL, transactions, isolation, locking)
 ├── 3. Understanding Scalability -> how to survive heavy traffic (scaling, LeetCode case study)
 ├── 4. REST APIs            -> how the outside world talks to your system (REST, RPC, gRPC, GraphQL)
-└── 5. Databases at Scale   -> when the DB is the bottleneck (stateful vs stateless, scaling, partitioning)
+└── 5. Databases at Scale   -> when the DB is the bottleneck (stateful vs stateless, scaling, partitioning, sharding, replication)
 ```
 
 ---
@@ -1529,7 +1533,9 @@ _(Built only from the points in the notes above.)_
 > - We usually scale only the application servers, but the **database server** can be the bottleneck too.
 > - **Stateful:** the DB lives inside the application server, and a hash-based load balancer sends each user to the same server. **Stateless:** the DB lives outside the application servers.
 > - A single DB server can crash, so we must scale it. **Vertical scaling** has an upper limit, needs data migration, and still leaves a SPOF.
-> - **Partitioning** splits the data so searches cover less data. Types: column-based, row-based and range partitioning.
+> - **Partitioning** splits the data so searches cover less data. Types: column-based, row-based and range partitioning. Tables can also be split across DB servers by feature.
+> - **Sharding** is partitioning where the data of the same table is spread across multiple DB servers (for example by region). Each shard still needs scaling.
+> - **Replication** keeps copies of the data on several DB servers. **Synchronous** = high consistency but slow. **Asynchronous** = faster but stale reads, with master-slave, multi-master and masterless setups.
 
 ## 5.1 The Database as a Bottleneck
 
@@ -1667,7 +1673,7 @@ _(Built only from the points in the notes above.)_
 >   E --> F["Still a SPOF"]
 > ```
 
-> ⚠️ **Check this:** "1. Arranging the data properly" is the only numbered item, and the "DB sharding" heading under it only talks about server failure and scaling. It does not explain sharding itself yet.
+> ⚠️ **Check this:** "1. Arranging the data properly" is the only numbered item, and the "DB sharding" heading under it only talks about server failure and scaling. It does not explain sharding itself yet. Sharding is explained later, in [5.6](#56-sharding).
 
 ## 5.4 Partitioning
 
@@ -1721,6 +1727,334 @@ _(Built only from the points in the notes above.)_
 
 > ⚠️ **Check this:** "12:10" in the row-based example may mean "12th". "We actually take the data and put that into the column" does not say which type it belongs to. The last range partitioning line ("read from multiple…") is unfinished.
 
+### Hands-on: range partitioning in MySQL
+
+- Created an RDS instance and connected to it locally.
+
+**Create the database and table**
+
+```sql
+show databases;
+create database test
+use test
+CREATE TABLE bookings {
+  booking_id INT PRIMARY KEY,
+  user_id INT,
+  bookin_date DATE,
+  status VARCHAR(50)
+  PRIMARY KEY (booking_id,booking_date)
+}
+```
+
+**Partition query**
+
+- Partition the table via range-based partitioning, then we tell which particular property to use. Here, it is the booking date.
+
+```sql
+PARTITION BY RANGE (YEAR(booking_date)*100+MONTH(booking_date))(
+  PARTITION p202301 VALUES LESS THAN (202301)
+  PARTITION p202302 VALUES LESS THAN (202302)
+  PARTITION p202303 VALUES LESS THAN (202303)
+  PARTITION p202304 VALUES LESS THAN (202304)
+  PARTITION p202305 VALUES LESS THAN (202305)
+  PARTITION p202306 VALUES LESS THAN (202306)
+  PARTITION pmax VALUES LESS THAN MAXVALUE
+)
+```
+
+**Changing the partition logic**
+
+- You have to make sure the partition logic is written while creating the table itself.
+- If you need to change the partition logic, then you have to back up the data and create the table again, or else you can use `TRUNCATE TABLE`.
+
+> 💡 **Added explanation:**
+>
+> - The `PARTITION BY` clause goes at the end of the `CREATE TABLE` statement, after the closing `)`.
+> - `TRUNCATE TABLE` removes all the rows but keeps the partition definition.
+
+**Insert data**
+
+```sql
+INSERT INTO bookings (booking_id,user_id,booking_date,status)
+VALUES(1,101,'2023-01-15','confirmed'),(2,102,'2023-01-20','canceled')
+```
+
+- Now, you don't have to care about the partition logic. MySQL will handle it automatically by itself.
+
+> 💡 **Added explanation:** each partition holds values `LESS THAN` its number, so the January 2023 rows (value 202301) land in `p202302`.
+
+> 💡 **Added explanation (diagram):** where an inserted row goes.
+>
+> ```mermaid
+> flowchart LR
+>   I["INSERT a booking with booking_date 2023-01-15"] --> V["Value = 2023*100+1 = 202301"]
+>   V --> P{"Which partition is LESS THAN a bigger number?"}
+>   P --> P2["p202302: the first partition whose limit is above 202301"]
+> ```
+
+**Query a partition**
+
+```sql
+select * from bokings partition(p202303)
+```
+
+- When we query, we don't have to handle which partition to search. MySQL will handle that automatically.
+- This whole thing is called row-based partitioning.
+
+> 💡 **Added explanation:** the table is named `bookings`, so `bokings` in the query above is a typo.
+
+> ⚠️ **Check this:** the SQL above is kept as written, but it would not run as is. `CREATE TABLE` uses `{ }` instead of `( )`, `status VARCHAR(50)` has no comma after it, the column is `bookin_date` but the rest uses `booking_date`, and the partitions have no commas between them.
+
+## 5.5 Partitioning Tables Across DB Servers
+
+- What if we do the partitioning in a way that:
+  - One DB server has the user-related tables.
+  - Another is the Order DB server, with the order-related tables.
+  - Another is the Product DB server, having all the product-related tables.
+- In a sale, the window shoppers increase by 10X.
+- But the number of people ordering is less than the number of people who are just scanning. They buy less.
+- So we can scale the Product/catalogue DB server.
+- This is similar to microservice architecture.
+- This is also partitioning: we are partitioning the tables into different DB servers, depending on the application logic.
+
+> 💡 **Added explanation:** this is often called functional partitioning. The data is split by feature (users, orders, products), not by rows.
+
+> 💡 **Added explanation (diagram):** tables split across DB servers.
+>
+> ```mermaid
+> flowchart LR
+>   APP["Application"] --> U[("User DB server: user tables")]
+>   APP --> O[("Order DB server: order tables")]
+>   APP --> P[("Product DB server: product tables")]
+> ```
+
+## 5.6 Sharding
+
+### Partitioning vs sharding
+
+- None of the above is sharding. These are just partitioning.
+- In sharding, things go one level up.
+- Sharding is a kind of partitioning where the data of the same table is distributed among multiple database servers.
+- So for each table, let's say in one DB server I am storing the range 1-100, and in another we are storing 101-200.
+
+### Example: orders by country
+
+- In the orders table, we also store the `countryId`, to know in which country the order was placed.
+- That way, we can do hash-based partitioning on `countryId`.
+- A group of orders for, let's say, Asia goes in one DB server.
+- There is very little chance that people from the USA place an order in India. So we can reduce the cross-continent calls and all.
+- All of Asia will be hitting the Asia DB server only.
+
+> 💡 **Added explanation:** grouping orders by region like this is often called geo-based sharding.
+
+### Example: Uber
+
+- Client --> LB --> multiple application servers --> DB infrastructure (three shards).
+- Shard 1: all the Europe ride and booking detail writes. So all that data lies in Shard 1.
+- Shard 2: the ride/booking data for the American region.
+- Shard 3: the ride/booking data for the Asia region.
+- Let's say Uber has 3M records, and 1M records are in each of the shards.
+
+> 💡 **Added explanation (diagram):** Uber with three shards.
+>
+> ```mermaid
+> flowchart LR
+>   C["Client"] --> LB["Load balancer"]
+>   LB --> APP["Multiple application servers"]
+>   APP --> S1[("Shard 1: Europe")]
+>   APP --> S2[("Shard 2: America")]
+>   APP --> S3[("Shard 3: Asia")]
+> ```
+
+**Problems**
+
+- We still have our problem here.
+- Let's say Uber has introduced a huge offer in Asia. Now Shard 3 will have more traffic.
+- **Scalability issue:** only one instance is running for each of the shards.
+- **Availability issue:** this machine can crash. Or let's say the Asia data center is down, or the DB server crashes for any other reason.
+
+> 💡 **Added explanation:** a common fix is to give each shard replicas (a primary and standbys), so that another copy can take over if one machine crashes. See [5.8](#58-replication).
+
+> ⚠️ **Check this:** in the orders example, the notes say "hash-based partitioning on `countryId`", but then put all the Asia orders in one server. That is grouping by region, not hashing. "We still have our problem here" does not say which problem.
+
+## 5.7 Scaling the Shards
+
+- We need to ensure that each of the shards scales well.
+- We have two solutions: vertical scaling and horizontal scaling.
+
+### Vertical scaling
+
+- Vertical scaling means adding computing resources.
+  - Scale can be handled.
+  - But there is an upper limit to this scale.
+
+### Horizontal scaling
+
+- Horizontal scaling of our DB instance:
+  - Instead of one instance for one shard, we horizontally scale the shards.
+  - Whichever shard needs more traffic, you can assign instances to it and control the cost.
+- The issue: if there are requests, which instance of the shard should it write to?
+  - If we write to all of them, it is time-consuming.
+  - If we separate them as well, there will be consistency issues.
+  - Scaling the DB shards horizontally is not easy. These are stateful systems. In app servers, it was easy because they were stateless.
+  - Let's say a payment happened in instance 1 and a read happened with instance 2. Then there is a consistency issue there.
+
+> 💡 **Added explanation (diagram):** the consistency issue (the timing is only an illustration).
+>
+> ```mermaid
+> sequenceDiagram
+>   participant C as Client
+>   participant I1 as Instance 1
+>   participant I2 as Instance 2
+>   C->>I1: Payment (write)
+>   C->>I2: Read the payment
+>   I2-->>C: Not there yet
+>   Note over I1,I2: Instance 2 is not synced yet, so the data is inconsistent
+> ```
+
+## 5.8 Replication
+
+**How to horizontally scale DBs?**
+
+- Replication refers to creating copies of the data in all the important DB servers.
+- We have to make sure all the instances are fully synced and consistent.
+- We are talking about exact replicas of the instances.
+
+### Example
+
+- Let's say DB 1 caters to Singapore, DB 2 caters to China, and DB 3 caters to the Middle East. These are all for Shard 3.
+- Let's say the Middle East DB is down. Now you have to redirect all the Middle East requests to Singapore.
+- If the Singapore data is not replicated properly, or all the DBs are not synced properly, then Singapore won't be able to host the traffic of the Middle East.
+
+> 💡 **Added explanation (diagram):** redirecting when one DB is down.
+>
+> ```mermaid
+> flowchart LR
+>   ME["Middle East requests"] -. "DB 3 is down" .-> DB3[("DB 3: Middle East")]
+>   ME --> DB1[("DB 1: Singapore, fully replicated")]
+>   DB1 --- DB2[("DB 2: China")]
+>   DB1 --- DB3
+> ```
+
+### The problem
+
+- How do we do the replication properly across all three servers?
+  - If any write request comes to DB 1, it should be propagated to DB 2 and DB 3.
+
+### Synchronous replication
+
+- If a write request comes to DB 1, we initiate the write requests for DB 2 and DB 3. Once all the syncs are done, then we send the response.
+- **Benefit:** extremely high consistency.
+- **Biggest issue:** latency altogether.
+- For payments, or any transaction system, high consistency is needed.
+- Until all three parallel writes are done, you won't send anything to the client at all.
+- If two are successful and one has failed, we have a retry mechanism for that one as well.
+- Very good for high-consistency systems, but not for highly available systems like Twitter and all.
+
+> 💡 **Added explanation (diagram):** synchronous replication.
+>
+> ```mermaid
+> sequenceDiagram
+>   participant C as Client
+>   participant D1 as DB 1
+>   participant D2 as DB 2
+>   participant D3 as DB 3
+>   C->>D1: Write request
+>   D1->>D2: Write
+>   D1->>D3: Write
+>   D2-->>D1: Done
+>   D3-->>D1: Done
+>   D1-->>C: Response, only after all the syncs are done
+> ```
+
+### Asynchronous replication
+
+- We maintain a primary server. This primary server is responsible for replicating the data to all the secondary servers.
+- **Benefit:** the time consumed for the request is relatively less.
+- **Problem:** consistency.
+  - You are reading the data from the secondary servers, which was not replicated yet.
+  - So we get stale data.
+- What if the primary server fails? What if a secondary server fails?
+- How to set up an async replication architecture:
+  - Master-slave architecture
+  - Multi-master architecture
+  - Masterless architecture
+
+#### Master-slave architecture
+
+- Here we have one master and 3 slaves.
+- When a write request comes, it comes to the master instance. Later, the master synchronizes all its slaves, which means it replicates to the slaves.
+- Reads are catered to by the slaves.
+- This is for a read-heavy system, where the load of writes is less, like 75 to 25 percent.
+  - Example: e-commerce. In a sale, a lot of people do window shopping and less buying.
+  - Example: in social media, reads are higher than writes.
+- This whole thing can be called a cluster.
+
+> 💡 **Added explanation (diagram):** master-slave.
+>
+> ```mermaid
+> flowchart LR
+>   W["Write requests"] --> M[("Master")]
+>   M -- "replicates later" --> S1[("Slave 1")]
+>   M -- "replicates later" --> S2[("Slave 2")]
+>   M -- "replicates later" --> S3[("Slave 3")]
+>   S1 --> R["Read requests"]
+>   S2 --> R
+>   S3 --> R
+> ```
+
+**How does the master put the data on the slave servers?**
+
+- **Executing queries directly (statement-based):**
+  - This happens asynchronously.
+  - The queries are written to a log file, and these log files are sent to the slaves. The slaves read and execute them.
+  - There is an issue here as well: the timestamp of the write can be different, and the slaves can get the data later as well.
+  - This replication is handled by default by the databases.
+- **WAL (Write-Ahead Log):** a set of changes is written in the log file rather than the queries, and this log file is given to the slaves.
+  - Oplog in MongoDB: <https://www.mongodb.com/docs/manual/core/replica-set-oplog/>
+  - MongoDB Atlas creates a replica set of 3 nodes, which are also known as slaves. It also redirects the requests based on the type of the request.
+  - If there are a lot of slaves, you can set up a load balancer, or maybe strategies, to read from the replica set: <https://www.mongodb.com/docs/manual/core/read-preference/>
+- **Row-based replication (MySQL):** if you change something in a row, or you add a row, you record the whole row, and you copy-paste the row to the slaves as it is.
+
+> 💡 **Added explanation:** statement-based replication re-runs the same SQL on each slave, which is why things like timestamps can differ. WAL-based replication copies the actual changes, so the slaves end up with the same data.
+
+#### Multi-master architecture
+
+- Here we have multiple masters as well.
+- Any type of write request can be redirected to any master.
+- Example: in iCloud, let's say I have uploaded via phone, and on the PC it is visible after some time.
+- We redistribute the writes among different masters, which gives better performance and scales better.
+- **Disadvantages:**
+  - Let's say there are two requests for a seat booking. One user is booking recliner seat 1, and another user is booking the same seat of the same show.
+  - User 1 is going to M1, and the other user is going to M2, and both are updating the same row.
+  - If there are no conflicts, then multi-master is good, like for login.
+- **Conflict handling:** we can have custom logic, like reconciliation after a transaction has happened.
+  - If there is a booking where two bookings are there, then there is a manual process to reconcile. One booking can resolve this.
+  - If there is a time difference, then "first write wins" can also work.
+
+> 💡 **Added explanation:** multi-master needs conflict handling because two masters can accept different writes to the same row at the same time.
+
+> 💡 **Added explanation (diagram):** the seat booking conflict.
+>
+> ```mermaid
+> sequenceDiagram
+>   participant U1 as User 1
+>   participant U2 as User 2
+>   participant M1 as Master M1
+>   participant M2 as Master M2
+>   U1->>M1: Book recliner seat 1
+>   U2->>M2: Book recliner seat 1
+>   M1-->>U1: Booked
+>   M2-->>U2: Booked
+>   Note over M1,M2: Same row updated on two masters, so a conflict needs reconciliation
+> ```
+
+#### Masterless architecture
+
+- The notes only list the name for now.
+
+> ⚠️ **Check this:** "What if the primary server fails? What if a secondary server fails?" has no answer yet. "Masterless architecture" has no notes. "Multi-master is good, like for login" is not explained. "Biggest issue: latency altogether" is kept as written.
+
 ---
 
 # Notes to Double Check
@@ -1761,6 +2095,9 @@ These are the places in your notes that look unfinished, unclear or possibly wro
 - Stateful: "DB instances inside the application server" vs the example about an ML model inside the application server.
 - "1. Arranging the data properly" has no item 2, and the "DB sharding" heading does not explain sharding itself yet.
 - Partitioning: "12:10" in the row-based example, "We actually take the data and put that into the column", and the unfinished "read from multiple…".
+- Hands-on partitioning SQL: `{ }` instead of `( )`, a missing comma after `status VARCHAR(50)`, `bookin_date` vs `booking_date`, no commas between partitions, and `bokings` vs `bookings`.
+- Sharding: "hash-based partitioning on `countryId`" but all Asia orders go to one server (that is grouping by region). "We still have our problem here" does not say which problem.
+- Replication: "What if the primary server fails? What if a secondary server fails?" has no answer yet. "Masterless architecture" has no notes. "Multi-master is good, like for login" is not explained.
 
 ---
 
@@ -1807,3 +2144,12 @@ These are the places in your notes that look unfinished, unclear or possibly wro
 | **AWS RDS**               | AWS service that gives you a database server with the complete DB hosted                          |
 | **Partitioning**          | Dividing the data so a search covers less data (column-based, row-based, range)                   |
 | **Range partitioning**    | Splitting rows into partitions by ranges, for example the first 1000 records in partition 1       |
+| **Functional partitioning** | Splitting tables across DB servers by feature (users, orders, products)                         |
+| **Sharding**              | Partitioning where the data of the same table is distributed among multiple DB servers            |
+| **Replication**           | Keeping exact copies of the data on several DB servers                                            |
+| **Synchronous replication** | The write is copied to all the DBs before the client gets a response (high consistency, slow)   |
+| **Asynchronous replication** | A primary copies the data to the secondaries later (fast, but reads can be stale)              |
+| **Master-slave**          | One master takes the writes and replicates to slaves that serve the reads                         |
+| **Multi-master**          | Several masters can take writes, so conflicts need reconciliation                                 |
+| **WAL**                   | Write-Ahead Log, a log of the data changes that is sent to the slaves                             |
+| **Stale data**            | Old data read from a replica that was not synced yet                                              |
