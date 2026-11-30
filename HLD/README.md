@@ -60,6 +60,7 @@ A single place to revise everything in the `HLD` folder: system design basics, d
    - [5.6 Sharding](#56-sharding)
    - [5.7 Scaling the Shards](#57-scaling-the-shards)
    - [5.8 Replication](#58-replication)
+   - [5.9 Caching](#59-caching)
 6. [Notes to Double Check](#notes-to-double-check)
 7. [Glossary](#glossary)
 
@@ -73,7 +74,7 @@ HLD
 ├── 2. DBMS                 -> where the data lives (SQL, transactions, isolation, locking)
 ├── 3. Understanding Scalability -> how to survive heavy traffic (scaling, LeetCode case study)
 ├── 4. REST APIs            -> how the outside world talks to your system (REST, RPC, gRPC, GraphQL)
-└── 5. Databases at Scale   -> when the DB is the bottleneck (stateful vs stateless, scaling, partitioning, sharding, replication)
+└── 5. Databases at Scale   -> when the DB is the bottleneck (stateful vs stateless, scaling, partitioning, sharding, replication, caching)
 ```
 
 ---
@@ -1536,6 +1537,7 @@ _(Built only from the points in the notes above.)_
 > - **Partitioning** splits the data so searches cover less data. Types: column-based, row-based and range partitioning. Tables can also be split across DB servers by feature.
 > - **Sharding** is partitioning where the data of the same table is spread across multiple DB servers (for example by region). Each shard still needs scaling.
 > - **Replication** keeps copies of the data on several DB servers. **Synchronous** = high consistency but slow. **Asynchronous** = faster but stale reads, with master-slave, multi-master and masterless setups.
+> - **Caching** keeps hot data in a small, fast store so most reads skip the DB. Replacement policies (LRU, LFU) decide what to remove, and the cache can be filled lazily or eagerly. Redis and Memcached are common cache servers.
 
 ## 5.1 The Database as a Bottleneck
 
@@ -2057,6 +2059,114 @@ select * from bokings partition(p202303)
 
 ---
 
+## 5.9 Caching
+
+### Why cache?
+
+- Some data is asked for very frequently from the database, and it is expensive to fetch because of joins and similar operations.
+- Example: expensive data like iPhone 17, TVs, or anything on a hot sale.
+- If you are the engineer handling these hot sales, what if instead of taking every request to the DB, we decrease the travel time of this data?
+- This technique is called **cache**.
+- It reduces the load on the database.
+- A cache is a small data storage. Some data is removed from it and some data is added to it.
+
+> 💡 **Added explanation:** a cache keeps a copy of hot data in fast storage (usually memory), so repeated reads skip the DB.
+
+### Cache replacement policies
+
+- What data should be removed from the cache? To decide that, we have **cache replacement policies**:
+  - LRU
+  - LFU
+
+> 💡 **Added explanation:** LRU (Least Recently Used) removes the data that was not used for the longest time. LFU (Least Frequently Used) removes the data that was used the fewest times.
+
+### Where to place the cache
+
+- We can set up the cache **inside the application server**.
+- Or we can set up a **separate cache server**, such as a Redis cache server, and the app servers talk to this cache server.
+- We have to decide what type of data will go to the Redis server.
+
+> 💡 **Added explanation (diagram):** a separate cache server shared by the app servers.
+>
+> ```mermaid
+> flowchart LR
+>   A1[App server 1] --> C[(Redis cache server)]
+>   A2[App server 2] --> C
+>   A1 --> D[(Database)]
+>   A2 --> D
+> ```
+
+### Example: Slack channels
+
+- Let's say there is a Slack workspace with channels, and an admin creates a new channel.
+- Maybe all the users, after a delay, when we reload, we cache the details of the channel, and when you refresh, we give them the latest data.
+
+> ⚠️ **Check this:** the second point reads unfinished ("Maybe all the users, after a delay, when we reload, we cache…"). The original wording is kept.
+
+### Caching tools and levels
+
+- We can also use React Query for caching.
+- There will be conditions when we have to forcefully invalidate the cache.
+- Caching can be done at a lot of levels in the application.
+- ORMs and ODMs also do caching, and browsers also do caching.
+
+> 💡 **Added explanation:** invalidating means removing or refreshing cached data when the original data changes, so users do not see stale data.
+
+### Strategies for setting up the cache
+
+1. **Lazy population** (on-demand loading)
+   - When we need something, we make the request to the cache. There is a cache miss, so we fetch the data from the database and populate the cache service.
+   - If I don't know which data will be hit, then lazy is better.
+2. **Eager population** (preloading)
+   - We already know which data will be hit more, so that data is loaded into the cache. This gives more predictable performance altogether.
+   - In a mobile app, there is a cache where we can store the information, and it will pre-populate the data.
+   - If I know the data, then eager is better.
+   - Example: social events on social media, like in an election environment.
+
+> 💡 **Added explanation (diagram):** lazy population, a cache miss and then a hit.
+>
+> ```mermaid
+> sequenceDiagram
+>   participant App
+>   participant Cache
+>   participant DB
+>   App->>Cache: Get data
+>   Cache-->>App: Miss
+>   App->>DB: Fetch data
+>   DB-->>App: Data
+>   App->>Cache: Populate cache
+>   App->>Cache: Next request
+>   Cache-->>App: Hit
+> ```
+
+### What if the cache server gets a humongous load?
+
+- Then our cache server gets a huge load, our DB won't be able to handle that amount of traffic, and it might crash as well.
+- We can scale our cache server horizontally and vertically.
+- A cache is also a data store, so we can partition our cache and shard it, or else replicate it.
+
+### Caching infrastructure
+
+- Memcached and Redis are used for caching infrastructure.
+- Both are key-value storages.
+- Redis also gives queueing and location cache as well.
+- Redis replication is also available.
+
+> ⚠️ **Check this:** "location cache" is unclear. Redis supports queues and geospatial data (location lookups), which may be what is meant.
+
+### Indexing
+
+- DBs can also be optimized by indexing for data queries.
+- **Types of indexes:**
+  - **Geospatial indexes:**
+    - **Redis geospatial indexes:** Redis geospatial indexes let you … coordinates and search for them. This data structure is structured for finding …
+
+> 💡 **Added explanation:** Redis geospatial indexes store coordinates (longitude and latitude) and find points near a location or within a radius.
+
+> ⚠️ **Check this:** the Redis geospatial lines are unfinished (a missing word and a sentence that stops at "finding"). The notes also end with a line that reads like a stray fragment: "No, one database doesnt care for hte sposte". Both are kept as written.
+
+---
+
 # Notes to Double Check
 
 These are the places in your notes that look unfinished, unclear or possibly wrong. They are also marked in the sections above.
@@ -2098,6 +2208,7 @@ These are the places in your notes that look unfinished, unclear or possibly wro
 - Hands-on partitioning SQL: `{ }` instead of `( )`, a missing comma after `status VARCHAR(50)`, `bookin_date` vs `booking_date`, no commas between partitions, and `bokings` vs `bookings`.
 - Sharding: "hash-based partitioning on `countryId`" but all Asia orders go to one server (that is grouping by region). "We still have our problem here" does not say which problem.
 - Replication: "What if the primary server fails? What if a secondary server fails?" has no answer yet. "Masterless architecture" has no notes. "Multi-master is good, like for login" is not explained.
+- Caching: the Slack channel example ("Maybe all the users, after a delay, when we reload, we cache…") is unfinished. "Redis also gives queueing and location cache" is unclear. The Redis geospatial index lines are unfinished. The note ends with a stray line, "No, one database doesnt care for hte sposte".
 
 ---
 
@@ -2153,3 +2264,11 @@ These are the places in your notes that look unfinished, unclear or possibly wro
 | **Multi-master**          | Several masters can take writes, so conflicts need reconciliation                                 |
 | **WAL**                   | Write-Ahead Log, a log of the data changes that is sent to the slaves                             |
 | **Stale data**            | Old data read from a replica that was not synced yet                                              |
+| **Cache** | A small, fast store that keeps copies of hot data so requests skip the DB |
+| **LRU** | Least Recently Used, a replacement policy that removes the data not used for the longest time |
+| **LFU** | Least Frequently Used, a replacement policy that removes the data used the fewest times |
+| **Cache invalidation** | Removing or refreshing cached data when the original data changes |
+| **Lazy population** | The cache is filled on demand: a miss fetches from the DB and then populates the cache |
+| **Eager population** | Known hot data is loaded into the cache ahead of time (preloading) |
+| **Redis / Memcached** | Key-value stores commonly used as cache servers |
+| **Geospatial index** | An index over coordinates so a search can find nearby locations |
