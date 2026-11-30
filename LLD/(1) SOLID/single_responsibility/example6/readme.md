@@ -5,6 +5,7 @@
 
 ## What is wrong
 **Single Responsibility Principle** is broken: `LibraryService` changes for three different reasons.
+
 - Borrowing rules (max books), fine calculation (price per day) and e-mail sending are all inside one class.
 - Business rules are coupled to an infrastructure detail (SMTP), so testing fines triggers e-mails.
 - Many people edit the same file for unrelated tickets.
@@ -22,7 +23,8 @@
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out $(find single_responsibility/example6 -name '*.java')
 java -cp out single_responsibility.example6.problem.Main
 java -cp out single_responsibility.example6.better.Main

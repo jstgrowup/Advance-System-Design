@@ -55,4 +55,5 @@ Steps:
 - Notes are Markdown. Keep my tone and level of detail.
 - Never run `git commit` or `git push`. I commit myself.
 - Never create files I did not ask for.
-- The summary is HLD-only. There is no LLD summary unless I ask for one.
+- There are two summary READMEs: `HLD/README.md` and `LLD/README.md`. Each follows the same conventions as job 2 and is updated only by its own trigger: "update the summary readme" means `HLD/README.md`, and "update the LLD summary readme" means `LLD/README.md`. Neither is updated by the other's trigger.
+- Java code files (`.java`, `.class`) are never edited by either job. They are only read to understand the notes.

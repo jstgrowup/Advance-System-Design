@@ -9,6 +9,7 @@ Two problems with the same shape: building an object is expensive, and we repeat
 **Idea:** build one *base* object (do the expensive work once), then create cheap in-memory **clones** of it and change only what differs (the position of a pawn, the data in an email). Copying data already in memory is far cheaper than redoing the file I/O or setup.
 
 **What the code does**
+
 - `Pawn`, `Email`: the problem versions (8 setups, 4 template reads).
 - `Main`: runs both and prints the counts.
 

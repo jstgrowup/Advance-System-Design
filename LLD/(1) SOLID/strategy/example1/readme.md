@@ -5,6 +5,7 @@
 
 ## What is wrong
 `problem/Checkout.java` has one if/else on `PaymentType`.
+
 - **OCP**: every new method means editing `pay()`, risking the others.
 - **SRP**: one class knows card fees, UPI flow, wallet balance and bank redirects.
 
@@ -25,7 +26,8 @@
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out strategy/example1/problem/*.java strategy/example1/better/*.java
 java -cp out strategy.example1.problem.Main
 java -cp out strategy.example1.better.Main

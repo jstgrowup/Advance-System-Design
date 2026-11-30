@@ -21,8 +21,10 @@ Note: DIP is a design principle (depend on abstractions). It is not the same thi
 - **Why constructor injection?** The dependency is required, the field can be `final`, and the object is never half-built.
 
 ## Run
+
 From `(2) Dependency Inversion`:
-```
+
+```bash
 javac -d out $(find example4 -name '*.java')
 java -cp out example4.problem.Main
 java -cp out example4.better.Main

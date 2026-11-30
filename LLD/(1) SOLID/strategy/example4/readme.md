@@ -5,6 +5,7 @@
 
 ## What is wrong
 `problem/ParkingLot.java` calculates the fee itself with nested if/else on `PricingType` and `VehicleType`.
+
 - **OCP**: a new scheme (monthly pass) edits the fee method.
 - **SRP**: the lot handles tickets and money rules together.
 
@@ -25,7 +26,8 @@
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out strategy/example4/problem/*.java strategy/example4/better/*.java
 java -cp out strategy.example4.problem.Main
 java -cp out strategy.example4.better.Main

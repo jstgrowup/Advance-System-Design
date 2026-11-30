@@ -21,8 +21,10 @@ Note: DIP is a design principle. It is not the same thing as dependency injectio
 - **Is this also OCP?** Yes: `Switch` is closed for modification, open for new devices.
 
 ## Run
+
 From `(2) Dependency Inversion`:
-```
+
+```bash
 javac -d out $(find example5 -name '*.java')
 java -cp out example5.problem.Main
 java -cp out example5.better.Main

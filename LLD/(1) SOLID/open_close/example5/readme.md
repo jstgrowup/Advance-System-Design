@@ -5,6 +5,7 @@
 
 ## What is wrong
 **Open/Closed Principle**: software should be open for extension, closed for modification.
+
 - `AreaCalculator` has an `if / else if` chain on the shape type; each new shape means editing it.
 - Shapes share no common type, so the calculator must check `instanceof` for each.
 - A forgotten branch fails at runtime ("Unknown shape"), not at compile time.
@@ -20,7 +21,8 @@ Introduce `Shape { double area(); }`. Each shape implements its own area; `AreaC
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out $(find open_close/example5 -name '*.java')
 java -cp out open_close.example5.problem.Main
 java -cp out open_close.example5.better.Main

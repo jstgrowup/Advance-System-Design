@@ -16,7 +16,8 @@ Split into small role interfaces: `Printer`, `Scanner`, `Fax`, `Stapler`. `Basic
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out interface_segregation/example2/problem/*.java interface_segregation/example2/better/*.java
 java -cp out interface_segregation.example2.problem.Main
 java -cp out interface_segregation.example2.better.Main

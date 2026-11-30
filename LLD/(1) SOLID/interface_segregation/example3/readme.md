@@ -16,7 +16,8 @@ Split into `Workable`, `Eatable`, `Sleepable`. `HumanWorker` implements all thre
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out interface_segregation/example3/problem/*.java interface_segregation/example3/better/*.java
 java -cp out interface_segregation.example3.problem.Main
 java -cp out interface_segregation.example3.better.Main

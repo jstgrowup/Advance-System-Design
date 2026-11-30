@@ -5,6 +5,7 @@
 
 ## What is wrong
 **Open/Closed Principle**: adding behaviour should not require modifying working code.
+
 - `export(report, format)` is a `switch` on a format string; XML means editing that method.
 - One class knows every format, so any change risks breaking the others.
 - A typo in the format string is only caught at runtime.
@@ -19,7 +20,8 @@ Define `Exporter { String export(Report report); }` and give each format its own
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out $(find open_close/example6 -name '*.java')
 java -cp out open_close.example6.problem.Main
 java -cp out open_close.example6.better.Main

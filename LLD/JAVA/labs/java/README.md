@@ -94,7 +94,7 @@ java -version
 
 You should see output like:
 
-```
+```text
 openjdk version "17.0.x" ...
 ```
 
@@ -168,7 +168,7 @@ chmod +x mvnw
 
 **Successful first run looks like:**
 
-```
+```text
 Tests run: 279, Failures: ..., Errors: ...
 BUILD SUCCESS   ← build succeeded (tests may still fail until you write code)
 ```
@@ -179,7 +179,7 @@ If the build itself fails (compile errors, Maven not found), see [Troubleshootin
 
 If you see:
 
-```
+```text
 .\mvnw.cmd cannot be loaded because running scripts is disabled
 ```
 
@@ -200,7 +200,7 @@ mvnw.cmd test
 
 Your terminal should list these files:
 
-```
+```text
 pom.xml
 mvnw.cmd        (Windows) or mvnw (Mac/Linux)
 README.md
@@ -215,8 +215,8 @@ Always run Maven commands from this folder, not from `src/`.
 
 All commands below assume you are in the project root.
 
-**Windows:** use `.\mvnw.cmd`  
-**macOS / Linux:** use `./mvnw`
+- **Windows:** use `.\mvnw.cmd`
+- **macOS / Linux:** use `./mvnw`
 
 ---
 
@@ -236,7 +236,7 @@ Use this to check overall progress after completing several challenges.
 
 **Example output when done:**
 
-```
+```text
 Tests run: 279, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
@@ -393,7 +393,7 @@ On Mac/Linux, replace `.\mvnw.cmd` with `./mvnw`.
 
 ## Project structure
 
-```
+```text
 chaicode-java-labs/
 ├── pom.xml
 ├── mvnw / mvnw.cmd
@@ -511,7 +511,7 @@ Some challenges return objects (`BorrowResult`, `StudentInfo`, etc.). Your metho
 
 After a test run, detailed reports are in:
 
-```
+```text
 target\surefire-reports\
 ```
 
@@ -520,34 +520,42 @@ target\surefire-reports\
 ## Progress checklist
 
 ### Variables & Data Types
+
 - [ ] EmployeeBadge
 - [ ] ProductListing
 - [ ] FitnessProfile
 
 ### Operators
+
 - [ ] RestaurantBill
 - [ ] SaleDiscount
 - [ ] TimeBreakdown
 - [ ] GameScoreComparer
 
 ### Conditionals
+
 - [ ] TicketPricing … SeasonActivity (12 total)
 
 ### Loops
+
 - [ ] ShoppingCartTotal, FactorialCalculator, PrimeChecker, FizzBuzzCounter
 - [ ] ATMWithdrawal, DigitSum, ReverseDigits, SavingsPlanner
 - [ ] SurveyAverage, PinValidator, PizzaOrders
 
 ### Scanner
+
 - [ ] CafeOrder, StudentRegistration, SimpleCalculator
 
 ### Methods
+
 - [ ] GeometryAreas, TemperatureConverter, LoanEMI, GreetingGenerator
 
 ### Arrays
+
 - [ ] ClassroomStats, InventorySearch, CinemaSeats, MatrixAddition, GradebookAverage
 
 ### Strings
+
 - [ ] PalindromeChecker, EmailValidator, SlugBuilder, TitleCase, CreditCardMask
 
 ---

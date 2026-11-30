@@ -18,7 +18,8 @@ Keep only what every bird can do in `Bird` (`eat()`). Put `fly()` in a separate 
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out liskov_substitution/example1/problem/*.java liskov_substitution/example1/better/*.java
 java -cp out liskov_substitution.example1.problem.Main
 java -cp out liskov_substitution.example1.better.Main

@@ -16,7 +16,8 @@ Do not inherit. Make `Shape` (with `area()`) the common type and let `Rectangle`
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out liskov_substitution/example2/problem/*.java liskov_substitution/example2/better/*.java
 java -cp out liskov_substitution.example2.problem.Main
 java -cp out liskov_substitution.example2.better.Main

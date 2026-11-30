@@ -5,6 +5,7 @@
 
 ## What is wrong
 `problem/PriceCalculator.java` picks the discount with if/else on `CustomerType`.
+
 - **OCP**: a new rule (student, coupon) edits the same method.
 - **SRP**: one method owns every rule, so each is hard to test alone, and a rule can't be swapped at runtime.
 
@@ -25,7 +26,8 @@
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out strategy/example2/problem/*.java strategy/example2/better/*.java
 java -cp out strategy.example2.problem.Main
 java -cp out strategy.example2.better.Main

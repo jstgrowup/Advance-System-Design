@@ -5,6 +5,7 @@
 
 ## What is wrong
 `problem/FareCalculator.java` uses a `switch` on `VehicleType`.
+
 - **OCP**: every new vehicle edits the switch.
 - **SRP**: one class owns all pricing formulas, so changing the auto formula risks the cab one.
 
@@ -28,7 +29,8 @@ A `ShippingCostStrategy.cost(weight, distance)` with `StandardShipping`, `Expres
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out strategy/example3/problem/*.java strategy/example3/better/*.java
 java -cp out strategy.example3.problem.Main
 java -cp out strategy.example3.better.Main

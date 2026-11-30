@@ -106,7 +106,7 @@ double price = 99.99;
 - Classes, interfaces
 - Enums
 
-Keywords
+### Keywords
 
 ```java
 public class HelloWorld {
@@ -126,9 +126,9 @@ public class HelloWorld {
 }
 ```
 
-Operators
+### Operators
 
 1. Arithmetic
-2. Realtionsal
+2. Relational
 3. Logical
 4. Assignment

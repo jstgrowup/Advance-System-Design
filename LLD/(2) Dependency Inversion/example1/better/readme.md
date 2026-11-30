@@ -7,6 +7,7 @@
 **Still wrong:** `OrderService` still creates a concrete class (`new MySqlRepository()`). To switch to Mongo you must still edit the service, so Dependency Inversion is not solved yet.
 
 **What the code does**
+
 - `OrderDBRepository`: the abstraction (an interface with `createOrder`).
 - `MySqlRepository`, `MongoRepository`: each implements `createOrder` with its own DB query.
 - `OrderService`: same business rules, now calling `repository.createOrder(order)`.

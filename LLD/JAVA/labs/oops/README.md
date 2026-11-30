@@ -1,6 +1,6 @@
 # ChaiCode Java OOPS Labs
 
-Master Object-Oriented Programming in Java through **28 real-world, story-based challenges**. Each exercise puts you in a practical scenario — car rentals, UPI checkout, smart-home automation, sealed payment results, and more.
+Master Object-Oriented Programming in Java through **28 real-world, story-based challenges**. Each exercise puts you in a practical scenario: car rentals, UPI checkout, smart-home automation, sealed payment results, and more.
 
 **232 JUnit tests across 14 topics**
 
@@ -97,7 +97,7 @@ java -version
 
 You should see output like:
 
-```
+```text
 openjdk version "17.0.x" ...
 ```
 
@@ -171,7 +171,7 @@ chmod +x mvnw
 
 **Successful first run looks like:**
 
-```
+```text
 Tests run: 232, Failures: ..., Errors: ...
 BUILD SUCCESS   ← build succeeded (tests may still fail until you write code)
 ```
@@ -182,7 +182,7 @@ If the build itself fails (compile errors, Maven not found), see [Troubleshootin
 
 If you see:
 
-```
+```text
 .\mvnw.cmd cannot be loaded because running scripts is disabled
 ```
 
@@ -203,7 +203,7 @@ mvnw.cmd test
 
 Your terminal should list these files:
 
-```
+```text
 pom.xml
 mvnw.cmd        (Windows) or mvnw (Mac/Linux)
 README.md
@@ -218,8 +218,8 @@ Always run Maven commands from this folder, not from `src/`.
 
 All commands below assume you are in the project root.
 
-**Windows:** use `.\mvnw.cmd`  
-**macOS / Linux:** use `./mvnw`
+- **Windows:** use `.\mvnw.cmd`
+- **macOS / Linux:** use `./mvnw`
 
 ---
 
@@ -239,7 +239,7 @@ Use this to check overall progress after completing several challenges.
 
 **Example output when done:**
 
-```
+```text
 Tests run: 232, Failures: 0, Errors: 0, Skipped: 0
 BUILD SUCCESS
 ```
@@ -379,6 +379,8 @@ On Mac/Linux, replace `.\mvnw.cmd` with `./mvnw`.
 | 4 | Enums | `enums` | 2 | Enum fields, constant-specific behaviour, state machines |
 | 4 | Records | `records` | 2 | Compact constructors, immutability, custom methods |
 
+> 💡 **Added explanation:** The source folder also has an `abstraction` package (`DeliveryOrder`, `FoodDelivery`, `GroceryDelivery`) with no test class and no entry in this table, so it is not part of the 28 challenges or 232 tests listed here.
+
 ---
 
 ## Suggested learning order
@@ -413,7 +415,7 @@ Work through the phases in order — each phase builds on the previous one.
 
 ## Project structure
 
-```
+```text
 chaicode-java-oops-labs/
 ├── pom.xml
 ├── mvnw / mvnw.cmd
@@ -448,15 +450,15 @@ Some challenges include **supporting classes** in the same package (e.g. `Bike`,
 3. Replace `// Your code here` with your implementation
 4. Run that challenge's tests:
 
-```powershell
-.\mvnw.cmd test -Dtest=CarTest
-```
+   ```powershell
+   .\mvnw.cmd test -Dtest=CarTest
+   ```
 
 5. If one test fails, run just that case to debug:
 
-```powershell
-.\mvnw.cmd test -Dtest=CarTest#describe
-```
+   ```powershell
+   .\mvnw.cmd test -Dtest=CarTest#describe
+   ```
 
 6. When all tests in the class pass, move to the next challenge
 
@@ -583,7 +585,7 @@ Some challenges require you to add access modifiers (`private`, `static`, `final
 
 After a test run, detailed reports are in:
 
-```
+```text
 target/surefire-reports/
 ```
 
@@ -594,60 +596,72 @@ target/surefire-reports/
 ### Phase 1 — Foundations
 
 **Classes & Objects**
+
 - [ ] Car
 - [ ] LibraryBook
 - [ ] MovieTicket
 
 **Constructors**
+
 - [ ] StudentAdmission
 - [ ] PizzaOrder
 - [ ] GymMembership
 
 **`this` Keyword**
+
 - [ ] EmailBuilder
 - [ ] CricketTeam
 - [ ] RoomBooking
 
 **Access Modifiers**
+
 - [ ] UserAccount
 
 ### Phase 2 — Core Pillars
 
 **Encapsulation**
+
 - [ ] ReportCard
 - [ ] DigitalWallet
 - [ ] EmployeeSalary
 
 **Inheritance**
+
 - [ ] Vehicle (+ Bike, Truck)
 - [ ] Employee (+ Manager, Intern)
 
 **Polymorphism**
+
 - [ ] Payment (+ UpiPayment, CardPayment, CashPayment, PaymentProcessor)
 - [ ] Notifier (+ SmsNotifier, EmailNotifier)
 
 ### Phase 3 — Intermediate OOP
 
 **`static` Keyword**
+
 - [ ] TicketCounter
 - [ ] UnitConverter
 - [ ] AppConfig
 
 **`final` Keyword**
+
 - [ ] TaxRules
 - [ ] GpsLocation
 
 ### Phase 4 — Modern & Practical OOP
 
 **Interfaces**
+
 - [ ] SmartHome (+ Switchable, Dimmable, SmartLight, SmartFan)
 - [ ] ShippingPartner (+ BlueDartPartner, IndiaPostPartner)
 
 **Enums**
+
 - [ ] CoffeeSize
 - [ ] OrderStatus
 
 **Records**
+
 - [ ] Money
 - [ ] TemperatureReading
 

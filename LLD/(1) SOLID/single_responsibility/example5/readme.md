@@ -5,12 +5,14 @@
 
 ## What is wrong
 **Single Responsibility Principle**: a class should have only one reason to change. `Invoice` has three:
+
 - calculation (tax/discount rules), presentation (`print`), persistence (`saveToDatabase`)
 - A tax change, a new print format and a DB migration all edit the same file.
 - You cannot unit test the maths without printing/DB code attached.
 
 ## Fix
 Split by responsibility (see `better/`):
+
 - `Invoice` + `LineItem`: data only
 - `InvoiceCalculator`: tax and total
 - `InvoicePrinter`: output format
@@ -23,7 +25,8 @@ Split by responsibility (see `better/`):
 
 ## Run
 From the `(1) SOLID` folder:
-```
+
+```bash
 javac -d out $(find single_responsibility/example5 -name '*.java')
 java -cp out single_responsibility.example5.problem.Main
 java -cp out single_responsibility.example5.better.Main
