@@ -147,7 +147,7 @@ HLD
 |       | Vertical                  | Horizontal                                         |
 | ----- | ------------------------- | -------------------------------------------------- |
 | Idea  | One more powerful machine | Many instances of the same server                  |
-| Limit | Has a ceiling             | No limit (see [3.2](#32-two-scalability-patterns)) |
+| Limit | Has a ceiling             | -                          |
 | Cost  | Big machine costs more    | -                                                  |
 | Extra | -                         | Load balancer on top reroutes requests             |
 
@@ -177,7 +177,7 @@ Clients --> LB --+--> Server 2
 - We provision the rules, the cloud (e.g. AWS) adds machines automatically and kills them when traffic drops. Set a **min and max** machine count.
 - Catch: it can take a couple of minutes.
 - "When it reaches 60", spin up a new machine early to avoid cold start.
-- Depends on the case: Diwali orders grow gradually (auto scaling works). Diljit Dosanjh ticket sales spike at once (it does not).
+- Depends on the case: Diwali orders can grow gradually. Diljit Dosanjh ticket sales spike at once.
 - Also noted: ELB.
 
 > ⚠️ **Check this:** "When it reaches 60" does not say 60 of what (for example 60% CPU). The last bullet "ELB" is a single word in the notes.
@@ -225,8 +225,8 @@ Clients --> LB --+--> Server 2
 Root
  └── TLD            (.com, .net, .io)
       └── Domain    (algocamp)
-           └── Subdomain   (blog.algocamp.io)
-                └── Hostname   (www, ftp, mail)
+           ├── Subdomain   (blog.algocamp.io)
+           └── Hostname    (www, ftp, mail)
 ```
 
 - **Root:** "Main directory for the main". **TLD** (Top Level Domain): one level of split, e.g. `.com`, `.net`.
@@ -270,7 +270,7 @@ Browser --(recursive)--> Resolver --(iterative)--> Root server
 ### Caching in DNS
 
 - Like taking notes: do not fetch again and again, ask the system itself.
-- Cache order: **browser** (Chrome, Firefox), then **OS**, then **DNS resolver** (ISP). Eviction policies mentioned: **LRU**, **LFU**.
+- Cache order: **browser** (Chrome, Firefox), then **OS**, then **DNS resolver** (ISP). Policies listed: **LRU**, **LFU**.
 
 > 💡 **Added explanation (diagram):** the order in which DNS caches are checked.
 >
@@ -321,7 +321,7 @@ Client -> API Gateway -> Usage Plan -> Rate Limit
 
 | Strategy              | How it works                                                                                      | Pros                                     | Cons                                                         |
 | --------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------ |
-| **1. Fixed window**   | Count requests per fixed window. E.g. 100 req/hour, resets at the top of every hour               | Simple to build and understand           | Boundary problem: bursts at the end of one window and the start of the next |
+| **1. Fixed window**   | Count requests per fixed window. E.g. 100 req/hour, resets at the top of every hour               | Simple to build and understand           | Potential business issues at the window boundaries: bursts at the end of one window and the start of the next |
 | **2. Leaky bucket**   | Each request is a drop; overflow means denied. Processed at a consistent rate, excess dropped     | Simple. Smooths bursts with a steady rate | Some requests lost in bursts                                 |
 | **3. Token bucket**   | Very commonly used. Each request takes a token, tokens refill at a fixed rate                     | -                                        | -                                                            |
 | **4. Request quotas** | Quota per user or API key, e.g. 1000 API requests per month. When used up: denied or charged more | -                                        | -                                                            |
@@ -408,7 +408,7 @@ The folder `(1) Introduction/k6-demo` has a very basic Node server (built-in `ht
 > - Choose the DB by use case: graph, document, key-value, geospatial, relational, blob.
 > - **Transaction** = all-or-nothing. **ACID** = Atomicity, Consistency, Isolation, Durability.
 > - **Isolation levels:** Read Uncommitted, Read Committed, Repeatable Read, Serializable (safer = slower).
-> - Faster than serializable: **pessimistic lock**, **optimistic lock**, **Redis distributed lock**.
+> - Locking approaches: **pessimistic lock**, **optimistic lock**, **Redis distributed lock**.
 
 ## 2.1 Databases
 
@@ -500,7 +500,7 @@ SELECT * FROM USERS LIMIT 2 OFFSET 4;
 
 ### Deleting all rows and constraints
 
-- `DELETE FROM COMMENTS;` is the not-preferred way. `TRUNCATE TABLE COMMENTS;` deallocates all the records (it drops the table and recreates it too).
+- `DELETE FROM COMMENTS;` is the not-preferred way. `TRUNCATE TABLE COMMENTS;` deletes all the rows: it deallocates all the records, so we drop the table and recreate it.
 - Take preventive steps while creating tables: the first `LIKES` table allows a null user ID, so the second adds `NOT NULL` (and `UNIQUE` on the id).
 - Such rules are called **constraints** in MySQL.
 
@@ -565,7 +565,7 @@ CREATE TABLE COMMENTS (
 
 | Join | What you get |
 | --- | --- |
-| **Inner** | only records present in both tables (the **intersection**), e.g. posts that have comments |
+| **Inner** | only records present in both tables (the **intersection**), e.g. posts that have comments (some posts have comments and some do not) |
 | **Right** (posts without comments too) | all posts, with null comment columns where none exist |
 | **Full outer** | everything from both sides. Does not work in MySQL |
 
@@ -610,15 +610,10 @@ SELECT * FROM COMMENTS RIGHT JOIN POSTS ON COMMENTS.POST_ID = POST_ID;
 | Table | Columns |
 | --- | --- |
 | **User** | `id`, `email`, `password`, `subscription_type` |
-| **Problems** | `id`, `name`, `details` (markdown string, not HTML, because HTML can be written as a script) |
+| **Problems** | `id`, `name`, `details` (markdown string, not HTML, because it can be written as a script) |
 | **Tag** | `id`, `name` |
 | **Problems_tags** | `problem_id`, `tag_id` |
 | **Submission** | `user_id`, `problem_id`, `status`, `lang`, `code` |
-
-```text
-User ──< Submission >── Problems >──< Tag
-                         (linked through Problems_tags)
-```
 
 > 💡 **Added explanation:** `Problems_tags` is the "third table" for the many-to-many link between problems and tags.
 
@@ -734,7 +729,7 @@ COMMIT;
 SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED
 ```
 
-- **Question from the notes:** can we get serializable-like safety faster? Yes, with **locking** (next section).
+- **Question from the notes:** is there a faster way to get this safety? The next section lists the locking approaches.
 
 > 💡 **Added explanation (diagram):** a dirty read (the values are only an illustration).
 >
@@ -843,9 +838,9 @@ Txn2 holds B ──waits for──> A      (each waits for the other, so neither
 | --- | --- | --- |
 | Lock taken | yes (`SELECT ... FOR UPDATE`) | no |
 | Isolation | Repeatable Read, or Read Committed + row lock | lowest, transactions run in parallel |
-| How conflicts are caught | others wait on the lock | version check at commit, else rollback |
-| Speed | slower | even faster |
-| Weak spot | **Deadlock** | rollbacks when versions differ |
+| How conflicts are handled | row lock (`SELECT ... FOR UPDATE`) | version check at commit, else rollback |
+| Speed | - | even faster than pessimistic |
+| Problem | **Deadlock** | rollback when versions differ |
 
 > 💡 **Added explanation (remember it):** pessimistic = lock first and ask later, optimistic = ask at the end whether anyone changed it.
 
@@ -871,7 +866,7 @@ Txn2 holds B ──waits for──> A      (each waits for the other, so neither
   - Redis can distribute the data among all the servers.
 
 ```text
-User 1 picks room 10 -> app checks Redis -> free -> SET room:10 (TTL 30s)
+User 1 picks room 10 -> app checks Redis -> free -> SET the room key (TTL 30s)
 User 2 picks room 10 -> app checks Redis -> taken -> booking not allowed
 If User 1 never confirms -> TTL expires after 30s -> record deleted -> room is free again
 ```
@@ -917,7 +912,7 @@ If User 1 never confirms -> TTL expires after 30s -> record deleted -> room is f
 | App / event | Pattern |
 | --- | --- |
 | LeetCode contest | traffic ... (unfinished in notes) |
-| Stranger Things final episode | sudden jump in traffic |
+| Stranger Things final episode | huge traffic, a sudden jump |
 | UPI | quieter at night |
 | IPL (Dream11) | huge traffic during the match |
 | Hotstar | streaming platform |
@@ -931,7 +926,7 @@ If User 1 never confirms -> TTL expires after 30s -> record deleted -> room is f
 | | Vertical scaling | Horizontal scaling |
 | --- | --- | --- |
 | Idea | one machine, better specs and compute | many machines share the traffic (e.g. 10 instead of 1) |
-| Limit | capped at the biggest machine | no limit |
+| Limit | a limit to the maximum you can scale | - |
 
 ### Auto scaling (the Hotstar story)
 
@@ -948,7 +943,7 @@ If User 1 never confirms -> TTL expires after 30s -> record deleted -> room is f
 >   B -- "No, sudden jump like 16M to 25M" --> D["Use warm instances prepared before the match"]
 > ```
 
-> ⚠️ **Check this:** "From 16M to 25M" has no unit (probably concurrent users).
+> ⚠️ **Check this:** "From 16M to 25M" has no unit (the notes give no unit).
 
 > 💡 **Added explanation (remember it):** vertical = scale up (taller), horizontal = scale out (wider). Sudden spike means warm up, don't wait.
 
@@ -979,14 +974,6 @@ If User 1 never confirms -> TTL expires after 30s -> record deleted -> room is f
 
 - It was all one monolith, and not the best monolith.
 
-```text
-Users -> Elastic Load Balancer -> Rails app servers (many EC2)
-                                    |-- MySQL 5.6 (AWS RDS)
-                                    |-- Redis (ElastiCache) + Sidekiq async jobs
-                                    |-- Docker instances (code submissions, same server)
-                                    '-- AWS S3 (test cases)
-```
-
 > 💡 **Added explanation (diagram):** the LeetCode architecture.
 >
 > ```mermaid
@@ -1001,12 +988,12 @@ Users -> Elastic Load Balancer -> Rails app servers (many EC2)
 
 | # | Optimization | What they did | Why |
 | --- | --- | --- | --- |
-| 1 | **Fix N+1 queries** | remove or improve queries that fetch again and again instead of once | fewer DB calls |
-| 2 | **Better indexes** | add extra data structures to speed up search | helps, but doesn't solve it alone |
-| 3 | **Spread the start** | give each user a random start time, 3:00 to 3:05 (e.g. 3 PM 1 min 2 seconds) | contests peak at the start and end, so this tames the first burst |
+| 1 | **Fix N+1 queries** | remove or improve queries that fetch again and again instead of once | - |
+| 2 | **Better indexes** | add extra data structures to speed up search | this alone won't solve the issue |
+| 3 | **Spread the start** | give each user a random start time, 3:00 to 3:05 (e.g. 3 PM 1 min 2 seconds) | contests peak at the start and end. The start is randomly distributed (dispersed by the traffic pattern), so the initial load is spread and servers aren't overwhelmed |
 | 4 | **Bulk writes** | write to a scaled Redis, a cron bulk-writes to the DB every 10 seconds, users see a loader meanwhile (called eager loading) | reads are faster than writes |
 | 5 | **Beat the cold start** | send test traffic (e.g. Locust) before 3 PM | TCP connections, Redis and the infra are slow to start, so warm them up |
-| 6 | **Bigger MySQL** | scale the instance up vertically to `m5.16xlarge` | more DB power |
+| 6 | **Bigger MySQL** | scale the instance up vertically to `m5.16xlarge` | - |
 
 - Redis was scaled vertically too.
 
@@ -1263,7 +1250,6 @@ _(Built only from the points in the notes above.)_
 | **Speed**                 | Slower (HTTP 1.1)                               | Much faster (latest HTTP, light payload)       | -                                                  |
 | **Who defines the calls** | You define URLs and methods                     | Creator defines functions, consumer calls them | Client picks the fields                            |
 | **Learning curve**        | Easy, whole ecosystem supports it               | A little bit of a learning curve               | -                                                  |
-| **Fits when**             | Everyone follows the same recommendations, code easy for other devs | You want speed and type safety | Different clients need different fields, no new endpoints |
 
 ---
 
@@ -1277,7 +1263,7 @@ _(Built only from the points in the notes above.)_
 > - **Partitioning** = smaller chunks to search (column, row, range, or tables per DB server by feature).
 > - **Sharding** = one table's data spread over several DB servers (e.g. by region). Each shard still needs scaling.
 > - **Replication** = copies of the data. **Sync** is consistent but slow. **Async** is fast but can serve stale reads (master-slave, multi-master, masterless).
-> - **Caching** keeps hot data in a small fast store so most reads skip the DB. LRU or LFU decide what goes out. It fills lazily or eagerly. Redis and Memcached are the usual servers.
+> - **Caching** keeps hot data in a small store so reads skip the DB. LRU or LFU decide what goes out. It fills lazily or eagerly. Redis and Memcached are the usual servers.
 
 ## 5.1 The Database as a Bottleneck
 
@@ -1290,8 +1276,8 @@ _(Built only from the points in the notes above.)_
 | | Stateful | Stateless |
 | --- | --- | --- |
 | Where is the DB? | Inside the app server | Outside, separate from the app servers |
-| Routing | Hash-based load balancer pins each user to one server | Any server can take any request |
-| Pick it when | The app needs context (e.g. chat) | You want every failure point covered (interviews) |
+| Routing | Hash-based load balancer pins each user to one server | - |
+| Pick it when | The app needs context (e.g. chat) | Interviewers want every failure point covered |
 
 ### Stateful example: ChatGPT
 
@@ -1638,7 +1624,7 @@ select * from bokings partition(p202303)
 | Writes | To the one master | To any master | No notes yet |
 | Reads | From the slaves | | |
 | Fits | Read-heavy systems (about 75/25) | No-conflict cases like login | |
-| Weak spot | Slave reads can be stale | Same-row conflicts | |
+| Weak spot | Reads can be stale (async) | Same-row conflicts | |
 
 #### Master-slave
 
@@ -1713,7 +1699,7 @@ select * from bokings partition(p202303)
 
 ### Where the cache lives
 
-- **Inside the app server:** the simplest.
+- **Inside the app server.**
 - **Separate cache server** (e.g. Redis): all app servers talk to it.
 - Either way, decide which type of data goes in.
 
@@ -1732,7 +1718,7 @@ select * from bokings partition(p202303)
 
 ### Tools and levels
 
-- Caching happens at many levels: frontend (React Query), ORM or ODM, and browser.
+- Caching happens at many levels: React Query, ORM or ODM, and browser.
 - Sometimes the cache must be **forcefully invalidated**.
 
 > 💡 **Added explanation:** invalidating means removing or refreshing cached data when the original data changes, so users do not see stale data.
@@ -1743,7 +1729,7 @@ select * from bokings partition(p202303)
 | --- | --- | --- |
 | How | Ask the cache. On a miss, fetch from the DB, then populate the cache | Load data we know will be hot beforehand |
 | Best when | We don't know which data will be hit | We know which data will be hit |
-| Benefit | Only needed data is cached | More predictable performance |
+| Benefit | - | More predictable performance |
 | Example | | Mobile app pre-populating its cache. Social events during an election |
 
 > 💡 **Added explanation (diagram):** lazy population, a cache miss and then a hit.
