@@ -52,6 +52,7 @@ Steps:
 ## General
 
 - **Anything I did not write goes in a 💡 block.** Every piece of information, explanation, example, or fact that comes from you and not from my notes must sit inside a `> 💡 **Added explanation:**` blockquote, in every file and for both commands. Nothing outside a 💡 block may be new information, so I can always tell my words from yours.
+- **Never trim or delete an existing 💡 block.** When you re-run a job on a file that already has `> 💡 **Added explanation:**` blocks, keep every block and every piece of information in it, even if my new notes now cover the same point. You may move a block next to the point it explains, or add new blocks, but removing or shortening one needs my explicit request.
 - Notes are Markdown. Keep my tone and level of detail.
 - Never run `git commit` or `git push`. I commit myself.
 - Never create files I did not ask for.
