@@ -71,3 +71,21 @@
 > 💡 **Added explanation:** DTO stands for Data Transfer Object: a simple object used to carry data between layers, separate from the DB models.
 
 > 💡 **Added explanation:** The Pub-Sub point is unfinished. Pub-Sub (publish-subscribe) is a messaging layer where publishers send events and subscribers receive them without knowing each other.
+
+## Q. Design Splitwise
+
+### Requirement Analysis
+
+- The user should be able to create an expense and add the people who are part of that expense.
+- The app should be able to support different splitting logic, like whether the split should be done equally or unequally.
+- There should be a way that tells the user how much they owe to someone and how much money they are owed.
+- The user can create a group to share expenses.
+- Different split methods should be available individually or in groups (strategy pattern).
+
+> 💡 **Added explanation:** The strategy pattern lets us define each split method (equal, unequal, etc.) as its own class behind a common interface, so a new split method can be added without changing the existing code.
+
+### Non-Feature Requirement Analysis
+
+- Do I need to produce a workable solution, or should it be just a class?
+- Which format does the data need to be stored in, like in memory or in a database?
+- Do I expose APIs for all the functionalities?
