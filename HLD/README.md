@@ -1,6 +1,6 @@
 # HLD Revision Guide
 
-A single place to revise everything in the `HLD` folder: system design basics, databases, scalability, and APIs.
+A single place to revise everything in the `HLD` folder: system design basics, databases, scalability, APIs, and cloud computing.
 
 **How to read this guide**
 
@@ -63,9 +63,12 @@ A single place to revise everything in the `HLD` folder: system design basics, d
    - [5.7 Scaling the Shards](#57-scaling-the-shards)
    - [5.8 Replication](#58-replication)
    - [5.9 Caching](#59-caching)
-6. [Cheat Sheet](#cheat-sheet)
-7. [Notes to Double Check](#notes-to-double-check)
-8. [Glossary](#glossary)
+   - [5.10 Choosing a Database and Transactions (Recap with Demos)](#510-choosing-a-database-and-transactions-recap-with-demos)
+6. [AWS](#6-aws)
+   - [6.1 Cloud Computing](#61-cloud-computing)
+7. [Cheat Sheet](#cheat-sheet)
+8. [Notes to Double Check](#notes-to-double-check)
+9. [Glossary](#glossary)
 
 ---
 
@@ -77,7 +80,8 @@ HLD
 ├── 2. DBMS                 -> where the data lives (SQL, transactions, isolation, locking)
 ├── 3. Understanding Scalability -> how to survive heavy traffic (scaling, LeetCode case study)
 ├── 4. REST APIs            -> how the outside world talks to your system (REST, RPC, gRPC, GraphQL)
-└── 5. Databases at Scale   -> when the DB is the bottleneck (stateful vs stateless, scaling, partitioning, sharding, replication, caching)
+├── 5. Databases at Scale   -> when the DB is the bottleneck (stateful vs stateless, scaling, partitioning, sharding, replication, caching, choosing a DB)
+└── 6. AWS                  -> where the servers actually run (cloud computing, cloud providers)
 ```
 
 ---
@@ -1264,6 +1268,7 @@ _(Built only from the points in the notes above.)_
 > - **Sharding** = one table's data spread over several DB servers (e.g. by region). Each shard still needs scaling.
 > - **Replication** = copies of the data. **Sync** is consistent but slow. **Async** is fast but can serve stale reads (master-slave, multi-master, masterless).
 > - **Caching** keeps hot data in a small store so reads skip the DB. LRU or LFU decide what goes out. It fills lazily or eagerly. Redis and Memcached are the usual servers.
+> - **Choosing a DB:** pick by use case and team knowledge (graph, document, key-value, geospatial, RDBMS, blob). **Transactions** are all-or-nothing: commit or abort (rollback).
 
 ## 5.1 The Database as a Bottleneck
 
@@ -1768,6 +1773,157 @@ select * from bokings partition(p202303)
 
 > 💡 **Added explanation (remember it):** lazy = fetch on a miss, eager = fill it before the rush.
 
+## 5.10 Choosing a Database and Transactions (Recap with Demos)
+
+- We choose the database based on the application.
+- There is no single database that can solve all problems.
+- This section goes over the same ground as [2.7](#27-which-database-to-choose) and [2.8](#28-transactions), with a few extra examples and demos.
+
+### Which DB to choose?
+
+| If you have | Pick | Notes |
+| --- | --- | --- |
+| a team that already knows a DB | favour that DB | Making 10 devs learn a DB they know nothing about can cause a lot of timeline changes. So team knowledge can also decide the DB. |
+| graph-like data (social media) | graph DB: **Neo4j**, **InfiniteGraph** | |
+| unstructured (schema-less) data | **document** DB, e.g. **MongoDB** | Store it as documents. Example: an e-commerce app has many products, and some carry extra information. A mobile has fields that a TV or a washing machine does not. |
+| **key-value** pairs (`userId` to connection IP) | **Redis**, **DynamoDB** | Redis can also be used for caching. |
+| geolocation data | **geospatial** DB: **Redis** geospatial, **Firebase** geospatial | |
+| relational data that is also structured | **RDBMS** | |
+| transactional data | **RDBMS** | Payments, or any case where the queries must either happen completely or not at all (not "3 happened and 2 failed out of 5"). You never want wrong balances in bank accounts. Bookings must never have a duplicate booking. |
+| files (images and other files) | **Blob storage** (Binary Large Object): **S3**, GCP blob storage | |
+
+- Data that is **not** transactional: adding a like to a post.
+- Different use cases need different storages, so we choose accordingly.
+
+> 💡 **Added explanation:** Other common factors: relational DBs (PostgreSQL, MySQL) for structured data needing ACID transactions and joins; document/key-value stores (MongoDB, Redis, DynamoDB) for flexible schemas and simple fast lookups; wide-column stores (Cassandra) for very high write throughput.
+
+> 💡 **Added explanation:** Document stores (MongoDB) suit flexible schemas: each document can have its own fields. Key-value stores (Redis, DynamoDB) give very fast lookups by key. The all-or-nothing behaviour of transactional data is called **atomicity** (the "A" in ACID).
+
+### What is a transaction?
+
+- A transaction is a sequence of operations executed as a single unit. Either all the operations go through or none of them do.
+- There cannot be a partial completion stage.
+- In DB terms:
+  - All steps completed = **commit**.
+  - Some completed and a few failed = the DB rolls back all the operations. This is called an **abort**.
+- It is not only an RDBMS that supports transactions. Mongo and Redis also give some level of transaction support.
+- A transaction is also easy to set up in an RDBMS: `START TRANSACTION`, then your steps, then `COMMIT`.
+
+```sql
+START TRANSACTION;
+-- WRITE YOUR STEPS
+COMMIT;
+```
+
+> 💡 **Added explanation:** A rollback undoes the steps that already ran, so the data returns to its state before the transaction started.
+
+> ⚠️ **Check this:** the notes write `COMIT` (typo) in this snippet. The standard keyword is `COMMIT`. To abort and undo the steps instead, use `ROLLBACK`.
+
+### Demo: the accounts table
+
+```sql
+CREATE DATABASE TransactionDemoDB;
+USE TransactionDemoDB;
+
+CREATE TABLE ACCOUNTS (
+  BALANCE INT NOT NULL,
+  ACCOUNT_ID INT PRIMARY KEY AUTO_INCREMENT,
+  ACCOUNT_HOLDER VARCHAR(50) NOT NULL
+);
+
+DESC ACCOUNTS;
+```
+
+> 💡 **Added explanation:** `DESC ACCOUNTS;` shows the table's columns and types.
+
+> ⚠️ **Check this:** the notes write `USER TransactionDemoDB`. In MySQL the command to select a database is `USE`, so it is corrected above.
+
+### Demo: inserting and updating
+
+```sql
+INSERT INTO ACCOUNTS (ACCOUNT_HOLDER, BALANCE) VALUES ('ABC', 1000), ('XYZ', 2000);
+
+SELECT * FROM ACCOUNTS;
+
+START TRANSACTION;
+UPDATE ACCOUNTS SET BALANCE = BALANCE + 200 WHERE ACCOUNT_HOLDER = 'ABC';
+UPDATE ACCOUNTS SET BALANCE = BALANCE - 200 WHERE ACCOUNT_HOLDER = 'ABC';
+COMMIT;
+```
+
+> ⚠️ **Check this:** both updates in the notes change account `ABC` (+200, then -200), so the net change is zero. A real transfer would credit one account and debit another.
+
+> 💡 **Added explanation:** in a money transfer, the credit and the debit usually go to two different accounts, and both steps sit inside one `START TRANSACTION ... COMMIT` so they succeed or fail together.
+
+### Demo: rollback
+
+```sql
+START TRANSACTION;
+UPDATE ACCOUNTS SET BALANCE = BALANCE + 200 WHERE ACCOUNT_HOLDER = 'ABC';
+ROLLBACK;
+UPDATE ACCOUNTS SET BALANCE = BALANCE - 200 WHERE ACCOUNT_HOLDER = 'ABC';
+COMMIT;
+```
+
+> 💡 **Added explanation:** `ROLLBACK` undoes the `+200` update and ends the transaction. The `-200` update then runs outside a transaction (auto-committed), so `ABC` ends up 200 lower, and the final `COMMIT` has nothing left to commit.
+
+> 💡 **Added explanation (diagram):** what the rollback demo does to `ABC`'s balance.
+>
+> ```mermaid
+> flowchart LR
+>   S["START TRANSACTION"] --> U1["+200 on ABC"]
+>   U1 --> R["ROLLBACK: the +200 is undone"]
+>   R --> U2["-200 on ABC (auto-committed)"]
+>   U2 --> E["ABC ends 200 lower"]
+> ```
+
+> 💡 **Added explanation (remember it):** transaction = all or nothing. Commit keeps it, abort or rollback undoes it.
+
+---
+
+# 6. AWS
+
+> **Quick recap**
+>
+> - A **client** (any machine that can make a request) talks to a **server**, which is software that processes requests and sends a response.
+> - Servers must run somewhere. Personal laptops cannot match the scale of an app like Zomato.
+> - Instead we rent machines from **cloud providers** (Azure, AWS, GCP). The **cloud** means data centers somewhere on earth, and you pay to rent them.
+
+## 6.1 Cloud Computing
+
+### Client and server
+
+- Take Zomato. The **client** is any machine capable of making a request. This is where the end user interacts.
+- When you add something to the cart, the client talks to a **server**. The server collects and processes the requests and returns the response.
+- A server is also just a piece of software running on a machine.
+
+### Where do servers run?
+
+- Where are these servers deployed? They are software, so where do we run them?
+- Personal laptops are not at the scale of Zomato.
+- A personal laptop has a logical limit. Even if it could cope, it would have to run 24\*7 because of the servers.
+
+> 💡 **Added explanation:** The answer to where servers run is the cloud: instead of owning machines, we rent computing power (servers, storage, databases) from a provider like AWS over the internet and pay for what we use.
+
+### Renting machines: cloud providers
+
+- What if you rent some machines, and those rented machines...
+- Companies like **Azure**, **AWS** and **GCP** rent those machines to you. They are called **cloud providers**.
+- The **cloud**, also known as **data centers**, is made of remote places somewhere on earth. You rent them and pay some money.
+
+> ⚠️ **Check this:** the first point stops mid-sentence ("those rented machines"). It probably ends with: ...run your servers, so you don't have to own the hardware.
+
+> 💡 **Added explanation (diagram):** where the servers run.
+>
+> ```mermaid
+> flowchart LR
+>   C["Client (any machine making a request)"] --> S["Server (software)"]
+>   S --> M["Rented machine in a data center"]
+>   M --> P["Cloud provider: AWS, Azure, GCP"]
+> ```
+
+> 💡 **Added explanation (remember it):** do not buy the machines, rent them from a cloud provider.
+
 ---
 
 # Cheat Sheet
@@ -1833,6 +1989,12 @@ The key facts of each section on one page.
 - Master-slave: writes to master, reads from slaves, about 75/25 read-heavy. Replication by statement, WAL (MongoDB Oplog) or row (MySQL).
 - Multi-master: any master takes writes. Conflicts on the same row (seat booking), so reconcile or "first write wins". Masterless has no notes.
 - Cache: LRU or LFU replacement. Lazy (unknown hot data) vs eager (known). Redis and Memcached, both key-value. Scale, shard or replicate the cache.
+- Choose the DB by use case and team knowledge: graph = Neo4j, document = MongoDB (schema-less), key-value = Redis/DynamoDB, geo = Redis/Firebase, RDBMS = structured and transactional (payments, no duplicate bookings), blob = S3. A like on a post is not transactional.
+- Transaction = all or nothing: commit if all steps pass, abort (rollback) if any fails. Mongo and Redis offer some transaction support too.
+
+**6. AWS**
+
+- Client makes the request, server (software) processes it. Servers need machines at Zomato scale, so rent them from cloud providers (Azure, AWS, GCP). Cloud = data centers, you pay to rent.
 
 ---
 
@@ -1878,6 +2040,12 @@ These are the places in your notes that look unfinished, unclear or possibly wro
 - Sharding: "hash-based partitioning on `countryId`" but all Asia orders go to one server (that is grouping by region). "We still have our problem here" does not say which problem.
 - Replication: "What if the primary server fails? What if a secondary server fails?" has no answer yet. "Masterless architecture" has no notes. "Multi-master is good, like for login" is not explained.
 - Caching: the Slack channel example ("Maybe all the users, after a delay, when we reload, we cache…") is unfinished. "Redis also gives queueing and location cache" is unclear. The Redis geospatial index lines are unfinished. The note ends with a stray line, "No, one database doesnt care for hte sposte".
+- Choosing a DB / transactions (5.10): the SQL has `COMIT` and `USER TransactionDemoDB` (should be `COMMIT` and `USE`). Both demo updates change account `ABC` (+200, then -200), so the net change is zero.
+
+**6. AWS**
+
+- "What if you rent some machines, and those rented machines" is unfinished.
+- "It should be running 24\*7 because of the servers" is unclear.
 
 ---
 
@@ -1941,3 +2109,10 @@ These are the places in your notes that look unfinished, unclear or possibly wro
 | **Eager population** | Known hot data is loaded into the cache ahead of time (preloading) |
 | **Redis / Memcached** | Key-value stores commonly used as cache servers |
 | **Geospatial index** | An index over coordinates so a search can find nearby locations |
+| **Commit** | The step that keeps all the changes of a transaction once every step has completed |
+| **Abort / rollback** | The DB undoes all the steps of a transaction when some of them fail |
+| **Blob storage** | Storage for files such as images, kept as binary large objects (S3, GCP blob storage) |
+| **Document DB** | A database that stores schema-less data as documents (MongoDB) |
+| **Server** | A piece of software that collects and processes requests and returns the response |
+| **Cloud provider** | A company that rents machines to you (Azure, AWS, GCP) |
+| **Cloud / data center** | Remote places on earth where the rented machines live |

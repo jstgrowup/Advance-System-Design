@@ -45,6 +45,11 @@ A single place to revise everything in the `LLD` folder: SOLID principles, Depen
 5. [Interview Questions](#5-interview-questions)
    - [5.1 What the Interview Looks Like](#51-what-the-interview-looks-like)
    - [5.2 Types of Problems](#52-types-of-problems)
+   - [5.3 What the Code Should Look Like and Interview Tips](#53-what-the-code-should-look-like-and-interview-tips)
+   - [5.4 Requirement Analysis](#54-requirement-analysis)
+   - [5.5 Design Approach and the Repository Layer](#55-design-approach-and-the-repository-layer)
+   - [5.6 Layers and Other Points](#56-layers-and-other-points)
+   - [5.7 Q. Design Splitwise](#57-q-design-splitwise)
 6. [Java](#6-java)
    - [6.1 Java Foundation Notes](#61-java-foundation-notes)
    - [6.2 Java Labs: Java](#62-java-labs-java)
@@ -62,7 +67,7 @@ LLD
 ├── 2. Dependency Inversion  -> depend on abstractions, not on concrete classes
 ├── 3. Prototype Pattern     -> create objects by copying an existing one
 ├── 4. Builder Pattern       -> build complex objects step by step
-├── 5. Interview Questions   -> what an LLD interview looks like
+├── 5. Interview Questions   -> what an LLD interview looks like, how to analyse requirements, layers, and a Splitwise example
 └── 6. Java                  -> Java foundation notes and the Java and OOPS practice labs
 ```
 
@@ -2093,7 +2098,11 @@ b.age(10).firstName("Sanket).lastName("Singh).build()
 > - The problem statement is Algo Easy.
 > - We must implement a working solution that handles the code base in a graceful and extendible way.
 > - The interviewer checks whether you consider SOLID, OOPS and design pattern principles.
-> - Problem types: management systems, game related problems, and more.
+> - Problem types: management systems, game related problems, infra questions (cache, logger, distributed queue), products (Splitwise, BookMyShow) and e-commerce (Flipkart).
+> - The code should be shippable as v0 of a product. Ask clarifying questions, and write unit tests for take-home assignments.
+> - Start with **requirement analysis**: feature requirements (what the solution does) and non-feature requirements (running solution or just classes, in-memory or DB, CLI or REST API).
+> - Design: figure out the DB schemas first, keep all DB access in a **repository layer**, and add controller, exception, DTO, model and (maybe) pub-sub layers.
+> - **Splitwise** example: create expenses, split equally or unequally (strategy pattern), show who owes whom, groups.
 
 ## 5.1 What the Interview Looks Like
 
@@ -2117,12 +2126,109 @@ b.age(10).firstName("Sanket).lastName("Singh).build()
 ## 5.2 Types of Problems
 
 1. Management system
-2. Game related k
-3. (empty in the notes)
-
-> ⚠️ **Check this:** item 2 reads "Game related k" (a stray "k") and item 3 is empty.
+2. Game related
+3. Infra questions: designing a cache, designing a logger, designing a distributed queue, etc.
+4. Product: Splitwise, BookMyShow (booking flow)
+5. E-commerce like Flipkart
 
 > 💡 **Added explanation:** typical examples are a library or parking-lot management system, and games like chess or tic-tac-toe.
+
+## 5.3 What the Code Should Look Like and Interview Tips
+
+- The code should be in a state where, as v0 of a product, it can be shipped.
+- Always ask clarifying questions while reading the question.
+- If there is a take-home assignment, there is a good chance you have to write unit tests, even if it is not mentioned. It is better to write the test cases.
+
+> 💡 **Added explanation (remember it):** v0 = good enough to ship, so keep it clean, extendible and tested.
+
+## 5.4 Requirement Analysis
+
+### Feature requirements
+
+- Sometimes they are already given, and sometimes you have to figure them out.
+- They are not given when the problem is not well defined.
+- They say what the solution should do.
+
+![Uber feature requirements](<(5) Interview-Questions/uber.png>)
+
+### Non-feature requirements
+
+- These are the **solution requirements**.
+- Are we expected to deliver a working, running solution, or just focus on the initial entities and other classes, because that is the passing criteria?
+- How do you want the data to be handled? Should we set up an in-memory DB, or connect to a prod DB?
+- What is the mode of running expected? Should we make a CLI application, or expose network APIs like a REST API?
+- We are expected to produce running code + CLI/REST API + DB interaction (in-memory, SQL, anything).
+
+> 💡 **Added explanation:** "feature" (functional) requirements say what the app does. "Non-feature" requirements here are about how the solution is delivered: how far to build it, where the data lives, and how it is run.
+
+## 5.5 Design Approach and the Repository Layer
+
+- First, start by figuring out the DB schemas.
+- Any DB interaction should happen via the repository pattern (repository layer).
+
+### Why a repository layer?
+
+- Business logic lives in the **service layer**.
+  - If anything changes in the DB, say from SQL to Mongo, we would have to change the service layer.
+  - This goes against the SOLID principles. The only reason to change the service logic is the business logic, that's it.
+- If you write the DB logic in the service layer, then changing the schema means touching the service layer, and the tests for the service will also change.
+- So we make a new layer called the **repository layer**.
+  - Its only responsibility is the DB queries, that's it.
+  - Only the repository layer calls the DB, that's it.
+- If it is in-memory storage, then we can call it the memory manager class inside the RAM.
+  - It is a HashMap (a booking map), and it communicates with the repository layer, just like before.
+
+> 💡 **Added explanation:** The SOLID principle here is the Single Responsibility Principle: a class should have only one reason to change.
+
+> 💡 **Added explanation (diagram):** only the repository layer touches the storage.
+>
+> ```mermaid
+> flowchart LR
+>   S["Service layer (business logic)"] --> R["Repository layer (DB queries only)"]
+>   R --> D[("SQL / Mongo DB")]
+>   R --> M["Memory manager (HashMap in RAM)"]
+> ```
+
+## 5.6 Layers and Other Points
+
+- In the majority of cases, they go with SQL.
+- **Controller layer:** it should be there. It accepts the request, calls the service, does the response modifications, and sends the response back to the top.
+- **Exception handling:** it should also be handled, and there should be exception classes as well.
+- **DTO layer:** any data that is transferred inside the system, whatever is coming in and whatever is going out of the system, is a DTO layer.
+- **Schema / Models:** this layer is also important. This is where the DB connection will go.
+- **Separate layer of Pub-Sub.**
+
+> 💡 **Added explanation:** DTO stands for Data Transfer Object: a simple object used to carry data between layers, separate from the DB models.
+
+> ⚠️ **Check this:** the Pub-Sub point is unfinished. Pub-Sub (publish-subscribe) is a messaging layer where publishers send events and subscribers receive them without knowing each other.
+
+> 💡 **Added explanation (diagram):** the layers in one request.
+>
+> ```mermaid
+> flowchart LR
+>   C["Controller"] --> S["Service"]
+>   S --> R["Repository"]
+>   R --> D[("DB")]
+>   C -. uses .-> T["DTOs in and out"]
+> ```
+
+## 5.7 Q. Design Splitwise
+
+### Requirement analysis
+
+- The user should be able to create an expense and add the people who are part of that expense.
+- The app should be able to support different splitting logic, like whether the split should be done equally or unequally.
+- There should be a way that tells the user how much they owe to someone and how much money they are owed.
+- The user can create a group to share expenses.
+- Different split methods should be available individually or in groups (strategy pattern).
+
+> 💡 **Added explanation:** The strategy pattern lets us define each split method (equal, unequal, etc.) as its own class behind a common interface, so a new split method can be added without changing the existing code. See [1.7 Strategy Pattern](#17-strategy-pattern).
+
+### Non-feature requirement analysis
+
+- Do I need to produce a workable solution, or should it be just a class?
+- Which format does the data need to be stored in, like in memory or in a database?
+- Do I expose APIs for all the functionalities?
 
 ---
 
@@ -3453,7 +3559,7 @@ These are the places in your notes that look unfinished, unclear or possibly wro
 **5. Interview Questions**
 
 - "graceful and extendible" is unfinished (probably "way").
-- "Game related k" has a stray "k", and the third problem type is empty.
+- 5.6: the Pub-Sub point ("Seperate layer of Pub subs") is unfinished.
 
 **6. Java**
 
@@ -3526,6 +3632,14 @@ These are the places in your notes that look unfinished, unclear or possibly wro
 | **Algo Easy** | A problem where the algorithm is simple and the focus is on design quality. |
 | **Extendible** | Easy to add new features without rewriting existing code. |
 | **OOPS** | Object-oriented programming (the notes' spelling). |
+| **Feature requirements** | What the solution should do. |
+| **Non-feature requirements** | The solution requirements: how far to build it, where the data lives, and how it runs (CLI or REST API). |
+| **v0** | The first shippable version of a product. |
+| **Service layer** | The layer that holds the business logic. |
+| **Repository layer** | The only layer that talks to the DB. It holds the DB queries. |
+| **Controller layer** | Accepts the request, calls the service, shapes the response and sends it back. |
+| **DTO** | Data Transfer Object: data moving into or out of the system. |
+| **Pub-Sub** | Publish-subscribe: a messaging layer where publishers send events and subscribers receive them. |
 | **WORA** | Write Once, Run Anywhere: the same compiled Java code runs on any OS with a JVM. |
 | **Bytecode** | The platform-independent `.class` code that `javac` produces. |
 | **javac** | The Java compiler. |
